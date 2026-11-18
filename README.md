@@ -1,4 +1,8 @@
-# Codex Productivity
+# Codex Workweave
+
+让 Codex 工作流持续、可恢复、可进化的独立插件集合。
+
+项目目录及建议 GitHub 仓库名为 `codex-workweave`；既有安装标识 `codex-productivity` 保留兼容。
 
 当前提供两个可独立安装的插件：`codex-continuity` 0.1.0（任务连续性与计划双核对）和 `codex-skill-evolution` 0.1.0（原有 Skill 复盘、自进化及版本回滚）。自进化的安装、迁移与维护见 [独立说明](plugins/codex-skill-evolution/README.md)。
 
@@ -9,7 +13,7 @@
 需要 Python 3.9+；既有依赖为自动压缩 worker 使用的 `websocket-client` 和心跳传输使用的 `websockets` 15.x。首版在 macOS、Codex CLI 0.169.0-alpha.11.1 测试；桌面自动压缩还依赖原生控制 socket、桌面 IPC 和现有日志布局，不承诺其他宿主兼容。
 
 ```bash
-codex plugin marketplace add /absolute/path/to/codex-productivity --json
+codex plugin marketplace add /absolute/path/to/codex-workweave --json
 codex plugin add codex-continuity@codex-productivity --json
 ```
 
