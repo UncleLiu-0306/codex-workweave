@@ -125,6 +125,13 @@ class EvolutionTests(unittest.TestCase):
                 M.apply(root, PACKAGE, root / "backup", "wrong")
             self.assertFalse((root / "backup").exists())
 
+    def test_filter_preserves_other_hook_group_positions(self):
+        home = Path("/example/.codex")
+        old = {"hooks": [{"command": "python3 /example/.codex/hooks/codex_skill_lifecycle.py pre-tool"}]}
+        other = {"matcher": "Bash", "hooks": [{"command": "rtk hook codex"}]}
+        result = M.filtered({"hooks": {"PreToolUse": [old, other]}}, home)
+        self.assertEqual(result["hooks"]["PreToolUse"], [{"hooks": []}, other])
+
     def test_original_suite_also_passes_through_plugin_entry(self):
         spec = importlib.util.spec_from_file_location(
             "relocated_original_suite", PACKAGE / "skills/codex-skill-lifecycle/tests/test_codex_skill_lifecycle.py")

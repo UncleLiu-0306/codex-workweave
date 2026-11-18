@@ -42,8 +42,8 @@ def filtered(value, home):
                 if not owned:
                     kept.append(item)
             group["hooks"] = kept
-        result["hooks"][event] = [g for g in groups if g["hooks"]]
-        if not result["hooks"][event]:
+        # 宿主以组序号标识信任；保留空组，避免移动未修改的第三方入口。
+        if not any(g["hooks"] for g in groups):
             del result["hooks"][event]
     return result
 
