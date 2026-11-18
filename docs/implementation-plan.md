@@ -1,6 +1,6 @@
 # codex-continuity 0.1.0 实施计划
 
-任务 ID：continuity-plugin-implementation。修订：1。来源：用户批准的迁移计划。
+任务 ID：continuity-plugin-implementation。修订：1。来源：项目迁移计划。
 目标：原样迁移全部连续性能力，新增解耦计划双核对，真实验收后接回日用。
 不做：修改旧算法、Skill 进化、多 agent 框架、公开发布。
 

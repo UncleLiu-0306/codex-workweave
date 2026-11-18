@@ -7,14 +7,17 @@ import sys
 import tempfile
 import threading
 import time
+import shutil
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-BINARY = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
+BINARY = os.environ.get("CODEX_CLI_PATH") or shutil.which("codex")
 
 
 class Client:
     def __init__(self, home):
+        if not BINARY:
+            raise RuntimeError("Set CODEX_CLI_PATH or put codex on PATH before native acceptance")
         env = os.environ.copy()
         env["CODEX_HOME"] = str(home)
         self.process = subprocess.Popen([BINARY, "app-server", "--stdio"], env=env,

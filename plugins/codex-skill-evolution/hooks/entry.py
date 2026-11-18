@@ -27,6 +27,8 @@ def prompt(event):
         r"`[^`]+/\.codex/skills/codex-skill-lifecycle/SKILL\.md`",
         lambda _: "`" + str(ROOT / "skills/codex-skill-lifecycle/SKILL.md") + "`",
         output["additionalContext"])
+    output["additionalContext"] = output["additionalContext"].replace(
+        "/Users/liuruotong", "~")
     return result
 
 

@@ -4,7 +4,7 @@
 
 ## 安装与使用
 
-需要 Python 3.9+，不新增依赖；本次验证宿主为 macOS 上的 Codex CLI。由仓库根执行：
+需要 Python 3.9+，不新增依赖。由仓库根执行：
 
 ```bash
 codex plugin marketplace add /absolute/path/to/codex-productivity --json
@@ -46,4 +46,4 @@ python3 -B -m unittest discover -s plugins/codex-skill-evolution/skills/codex-sk
 python3 -B -m unittest discover -s tests -p 'test_skill_evolution.py' -v
 ```
 
-原 `tests/native_skill_lifecycle_acceptance.py` 保留作历史证据，内含旧二进制路径和模拟响应，不能直接证明本插件的原生加载或真实模型行为。当前验收材料含私有聊天及运行身份，保存在仓库外。公开发布前另行确认 LICENSE、作者及仓库地址；本轮只本地抽离、验收和自用切换。
+原 `tests/native_skill_lifecycle_acceptance.py` 保留作宿主验收工具，使用 `CODEX_CLI_PATH` 或 `PATH` 中的 `codex`，并配合本地响应服务运行；它不能用模拟响应替代真实模型行为。验收材料应保存在仓库外。公开发布前另行补充 LICENSE、作者及仓库地址。

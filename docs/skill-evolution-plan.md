@@ -1,7 +1,7 @@
 # Skill 自进化插件原样分离计划
 
-任务 ID：skill-evolution-extraction。来源：2026-11-18 用户要求先完整分离、验收后切换，优化暂缓。
-工作区：独立 TEST checkout，基线 c37b56e。现有 continuity 计划范围不含自进化，因此本文件仅覆盖本轮独立交付。
+任务 ID：skill-evolution-extraction。来源：项目拆分计划；先完成独立插件和验收，再评估优化。
+工作区：独立 TEST checkout。现有 continuity 计划范围不含自进化，因此本文件仅覆盖本轮独立交付。
 不做：学习质量优化、改原复盘算法、改模型路由、公开 push/发布、改动连续性功能。
 
 | 编号 | 必须交付与可观察结果 | 验证及真实入口 |
