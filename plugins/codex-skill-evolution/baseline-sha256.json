@@ -1,0 +1,9 @@
+{
+  "hooks/codex_skill_lifecycle.py": "e0c9ab460eceb2870469b514a5efcab26185682c51398aefa98ee9bd528754f4",
+  "skills/codex-skill-lifecycle/CHANGELOG.md": "b623fbb641985816450323fd4d4e8e22e1a2ec46e570dd97fdcd383e1be7fb31",
+  "skills/codex-skill-lifecycle/SKILL.md": "c245e930bc653dfb92b82753cc0d65050b7e34794102d76d568badfc40d0eadc",
+  "skills/codex-skill-lifecycle/references/project-aliases.md": "49780ba4537585837a01b54ddb8daed97f65b569b1095db7462c5634ce336dab",
+  "skills/codex-skill-lifecycle/references/skill-migration-inventory.md": "614c65b0e5b8fb5d20bfebd2d997820b1f11682785b579df8d67a42b33bbb369",
+  "skills/codex-skill-lifecycle/tests/test_codex_skill_lifecycle.py": "cf7c675a414a6848304d586429838f76236481e66da7e0f077b798e6428ad01f",
+  "skills/codex-skill-lifecycle/tests/native_skill_lifecycle_acceptance.py": "52029cce997815db6a1c6672965be791eb37ebc0f50bfbc05cca98ce4e9ba484"
+}

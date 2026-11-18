@@ -1,6 +1,6 @@
 # Codex Productivity
 
-当前只提供 `codex-continuity` 0.1.0：任务理解落盘、压缩恢复、主子隔离、loop 交接后自动压缩和心跳协调，以及可独立关闭的计划双核对。
+当前提供两个可独立安装的插件：`codex-continuity` 0.1.0（任务连续性与计划双核对）和 `codex-skill-evolution` 0.1.0（原有 Skill 复盘、自进化及版本回滚）。自进化的安装、迁移与维护见 [独立说明](plugins/codex-skill-evolution/README.md)。
 
 旧五个运行文件、两个恢复兼容入口和四个测试按原字节保存，哈希见插件 `baseline-sha256.json`。开关与安装适配在外层。计划模块的私有状态不参与旧恢复算法；源仓库是唯一维护源，安装缓存不能手工改。
 
