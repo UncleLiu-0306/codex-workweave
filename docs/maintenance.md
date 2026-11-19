@@ -13,6 +13,13 @@ Workweave 只维护 Skill 自进化。源码在 `plugins/codex-skill-evolution/`
 旧插件身份为 `codex-skill-evolution@codex-productivity`，新身份为 `codex-skill-evolution@codex-workweave`。先保存旧候选、机器配置和兼容链接快照，并确认没有执行中的任务正在使用待移除缓存。迁移过程中不要启动新的业务会话。
 
 1. 如使用连续性能力，先把 `codex-productivity` marketplace 的本地来源改为独立 Codex Continuity 仓库，并核对该清单只提供连续性插件。只使用自进化的用户可在移除旧插件后删除这个旧 marketplace；仍使用连续性的用户应保留它。
+
+   ```bash
+   codex plugin marketplace remove codex-productivity --json
+   codex plugin marketplace add /absolute/path/to/codex-continuity --json
+   ```
+
+   这里移除的是 marketplace 来源注册，已安装插件和用户运行数据会保留；不要把它替换为卸载连续性插件的命令。
 2. 注册本仓库并安装新插件：
 
    ```bash
