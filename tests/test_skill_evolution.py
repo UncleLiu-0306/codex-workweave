@@ -24,12 +24,25 @@ SPEC.loader.exec_module(M)
 
 
 class EvolutionTests(unittest.TestCase):
+    def test_repository_only_distributes_skill_evolution(self):
+        marketplace = json.loads((REPO / ".agents/plugins/marketplace.json").read_text())
+        self.assertEqual(marketplace["name"], "codex-workweave")
+        self.assertEqual([p["name"] for p in marketplace["plugins"]], ["codex-skill-evolution"])
+        self.assertEqual({p.name for p in (REPO / "plugins").iterdir()}, {"codex-skill-evolution"})
+        for path in ("tools/migrate.py", "tests/test_packaging.py", "tests/test_plan.py",
+                     "docs/implementation-plan.md"):
+            self.assertFalse((REPO / path).exists(), path)
+
     def test_frozen_core_tests_and_references(self):
         baseline = json.loads((PACKAGE / "baseline-sha256.json").read_text())
+        adapted = json.loads((PACKAGE / "adapted-sha256.json").read_text())
+        self.assertEqual(set(adapted), {
+            "skills/codex-skill-lifecycle/CHANGELOG.md",
+            "skills/codex-skill-lifecycle/tests/native_skill_lifecycle_acceptance.py"})
         for name, expected in baseline.items():
             if name.endswith("/SKILL.md"):
                 continue  # 仅安装说明中的路径适配，正文等价另验。
-            self.assertEqual(M.sha(PACKAGE / name), expected, name)
+            self.assertEqual(M.sha(PACKAGE / name), adapted.get(name, expected), name)
 
     def call(self, package, root, action, payload=None):
         env = dict(os.environ, CODEX_HOME=str(root), CODEX_SKILL_LIFECYCLE_ROOT=str(root / "skill-lifecycle"),
@@ -164,10 +177,14 @@ class EvolutionTests(unittest.TestCase):
                 return result.stdout
             before = run(PACKAGE / "hooks/codex_skill_lifecycle.py", "old")
             after = run(PACKAGE / "hooks/entry.py", "new")
-            after = after.replace(shlex.quote(str(PACKAGE / "hooks/entry.py")),
-                                  OLD_SCRIPT)
-            after = after.replace(str(PACKAGE / "skills/codex-skill-lifecycle/SKILL.md"),
-                                  OLD_SKILL)
+            # 公开说明适配器把本机路径显示为 ~，两侧只归一化已知路径差异。
+            before = before.replace("/Users/liuruotong", "~")
+            after = after.replace(shlex.quote(str(PACKAGE / "hooks/entry.py")).replace(
+                                  "/Users/liuruotong", "~"),
+                                  OLD_SCRIPT.replace("/Users/liuruotong", "~"))
+            after = after.replace(str(PACKAGE / "skills/codex-skill-lifecycle/SKILL.md").replace(
+                                  "/Users/liuruotong", "~"),
+                                  OLD_SKILL.replace("/Users/liuruotong", "~"))
             self.assertEqual(json.loads(after), json.loads(before))
 
     def test_failed_cutover_restores_original_files(self):

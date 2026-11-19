@@ -7,8 +7,8 @@
 需要 Python 3.9+，不新增依赖。由仓库根执行：
 
 ```bash
-codex plugin marketplace add /absolute/path/to/codex-productivity --json
-codex plugin add codex-skill-evolution@codex-productivity --json
+codex plugin marketplace add /absolute/path/to/codex-workweave --json
+codex plugin add codex-skill-evolution@codex-workweave --json
 ```
 
 在原生 `/hooks` 或桌面 Settings > Hooks 审阅脚本，并按宿主提示刷新或启动新会话。不要复制、伪造信任记录。安装后有五个 Hook：`UserPromptSubmit`、`PreToolUse`、`Stop`、`Interrupt`、`SessionEnd`。模型使用插件内 `codex-skill-lifecycle` Skill，命令由实际安装根的 `hooks/entry.py` 执行。
@@ -47,3 +47,5 @@ python3 -B -m unittest discover -s tests -p 'test_skill_evolution.py' -v
 ```
 
 原 `tests/native_skill_lifecycle_acceptance.py` 保留作宿主验收工具，使用 `CODEX_CLI_PATH` 或 `PATH` 中的 `codex`，并配合本地响应服务运行；它不能用模拟响应替代真实模型行为。验收材料应保存在仓库外。公开发布前另行补充 LICENSE、作者及仓库地址。
+
+从旧组合项目升级到 0.2.0 时，须接续安装来源及旧路径兼容链接，见 [维护与升级说明](../../docs/maintenance.md)。连续性插件不随本包安装。

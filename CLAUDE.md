@@ -1,9 +1,8 @@
 # Codex Workweave
 
-版本 0.1.0。项目包含连续性和 Skill 生命周期两个独立插件；保持既有核心行为，功能优化另行评审。
-开发在独立 TEST worktree；运行数据与私有验收材料留仓库外。
-先按 docs/implementation-plan.md 做实现核对，再测试及真实验收，最后做结果核对。
-Skill 生命周期的独立范围与双核对使用 docs/skill-evolution-plan.md，不改写已完成的连续性计划。
-不自动派发，不修改安装缓存；发布和推送由维护者另行决定。
+版本 0.2.0。只维护 Skill 自进化插件，不包含连续性实现、计划工具或其测试；保持既有自进化核心行为，功能优化另行评审。
+本目录是独立 Git 仓库。开发候选与日用安装分离；运行数据与私有验收材料留仓库外。
+按 docs/skill-evolution-plan.md 核对原能力，仓库边界和升级流程见 docs/maintenance.md；实现核对、测试及真实验收后再做结果核对。
+不自动派发，不修改安装缓存；只有用户授权才推送或发布。本次 0.2.0 拆分及 Workweave GitHub 更新已获授权。
 
-公开项目名为 Codex Workweave，仓库目录为 `codex-workweave`；既有 marketplace 标识 `codex-productivity` 保留兼容。
+公开项目名为 Codex Workweave，仓库目录和 marketplace 标识均为 `codex-workweave`。连续性由独立 Codex Continuity 仓库维护，禁止复制回本仓库。

@@ -1,6 +1,6 @@
 {
   "name": "codex-skill-evolution",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "原有 Skill 当轮复盘、遗漏补偿、作用域与版本回滚工具",
   "hooks": "./hooks/hooks.json",
   "skills": "./skills"
