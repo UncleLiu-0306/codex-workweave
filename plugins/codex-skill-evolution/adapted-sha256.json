@@ -1,4 +1,5 @@
 {
-  "skills/codex-skill-lifecycle/CHANGELOG.md": "3d5777cd80836e37c74cb49341bb34e3183836e14e16a34f33347d2adc50be24",
+  "skills/codex-skill-lifecycle/CHANGELOG.md": "6cd9c64c62679ab9c09b05d167335a046382e20ffcdf2c76ffb7a84bdcb39136",
+  "skills/codex-skill-lifecycle/SKILL.md": "9818e2a8b63452d302bd48157b08637ebfe7066ced770b20c1e7da69701743a7",
   "skills/codex-skill-lifecycle/tests/native_skill_lifecycle_acceptance.py": "ad8fe5fe56423f0c4e77bda5224862b8b7aad850be6dd3e0b8b05698b77b0050"
 }

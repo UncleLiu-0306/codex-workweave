@@ -1,4 +1,3 @@
-import hashlib
 import importlib.util
 import json
 import os
@@ -37,11 +36,10 @@ class EvolutionTests(unittest.TestCase):
         baseline = json.loads((PACKAGE / "baseline-sha256.json").read_text())
         adapted = json.loads((PACKAGE / "adapted-sha256.json").read_text())
         self.assertEqual(set(adapted), {
+            "skills/codex-skill-lifecycle/SKILL.md",
             "skills/codex-skill-lifecycle/CHANGELOG.md",
             "skills/codex-skill-lifecycle/tests/native_skill_lifecycle_acceptance.py"})
         for name, expected in baseline.items():
-            if name.endswith("/SKILL.md"):
-                continue  # 仅安装说明中的路径适配，正文等价另验。
             self.assertEqual(M.sha(PACKAGE / name), adapted.get(name, expected), name)
 
     def call(self, package, root, action, payload=None):
@@ -156,14 +154,14 @@ class EvolutionTests(unittest.TestCase):
         self.assertEqual(result.testsRun, 30)
         self.assertTrue(result.wasSuccessful(), str(result.errors + result.failures))
 
-    def test_skill_only_changes_installation_paths(self):
+    def test_skill_checks_replay_loading_and_authorization(self):
         text = (PACKAGE / "skills/codex-skill-lifecycle/SKILL.md").read_text()
-        text = text.replace('python3 "$PLUGIN/hooks/entry.py"',
-                            "python3 " + OLD_SCRIPT)
-        added = '插件内命令的 `PLUGIN` 指本 Skill 所在插件根（本文件上两级）；使用实际绝对路径，不依赖 Hook 环境变量继承。原有用户及项目 Skill 的写入范围、复盘和版本规则不变。\n\n'
-        text = text.replace(added, "")
-        self.assertEqual(hashlib.sha256(text.encode()).hexdigest(),
-                         json.loads((PACKAGE / "baseline-sha256.json").read_text())["skills/codex-skill-lifecycle/SKILL.md"])
+        policy = text.split("## 自动写入边界\n", 1)[1].split("\n## ", 1)[0]
+        self.assertLess(policy.index("完成一次回放验证"), policy.index("自动写入正确的可用目录"))
+        self.assertIn("核对实际加载，无需逐项确认", policy)
+        self.assertIn("改变未来可访问的数据或资源、允许的写入范围，或哪些操作需要授权", policy)
+        self.assertIn("保留草稿并等待用户确认", policy)
+        self.assertIn("Skill 生效本身不授予执行相关操作的权限", policy)
 
     def test_prompt_output_matches_old_core_except_paths(self):
         with tempfile.TemporaryDirectory() as tmp:

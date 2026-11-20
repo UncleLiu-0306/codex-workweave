@@ -2,11 +2,11 @@
 
 ## 一个仓库，一份权威实现
 
-Workweave 只维护 Skill 自进化。源码在 `plugins/codex-skill-evolution/`，插件清单和根目录变更记录当前版本为 0.2.0。`codex-workweave` marketplace 只注册这一个插件。
+Workweave 只维护 Skill 自进化。源码在 `plugins/codex-skill-evolution/`，版本见插件清单和根目录变更记录。`codex-workweave` marketplace 只注册这一个插件。
 
 源码、Codex 安装缓存和用户运行数据是三层不同内容。修改源码并验证后再更新安装；不手改缓存，不把私人聊天、队列、备份或验收报告加入源码包。项目 Git 目录不依赖其他仓库或 worktree。
 
-`baseline-sha256.json` 保留最初抽离字节；公开整理时已脱敏的 Skill 历史变更记录、已适配可执行路径的原生验收工具，由 `adapted-sha256.json` 单列核对。核心实现、原行为测试和参考资料仍对原基线检查；Skill 正文单独检查路径适配后的等价性，不用新哈希掩盖核心漂移。
+`baseline-sha256.json` 保留最初抽离字节。`adapted-sha256.json` 单列核对有记录的 Skill 正文、变更记录及原生验收入口调整；核心实现、原行为测试和参考资料仍对原基线检查。
 
 ## 从 0.1.0 组合版升级
 
