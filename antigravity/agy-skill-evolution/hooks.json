@@ -1,0 +1,19 @@
+{
+  "agy-skill-evolution": {
+    "enabled": true,
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/agy_entry.py pre-invocation",
+        "timeout": 15
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/agy_entry.py stop",
+        "timeout": 15
+      }
+    ]
+  }
+}

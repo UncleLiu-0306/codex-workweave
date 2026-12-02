@@ -27,9 +27,19 @@ codex plugin add codex-skill-evolution@codex-workweave --json
 
 **旧版用户**：0.1.0 使用过 `codex-productivity` 安装来源。升级时需要接续安装和兼容路径，先读 [维护与升级说明](docs/maintenance.md)，不要同时启用两个自进化副本。
 
+### Antigravity 插件适配
+
+仓库额外提供面向 Antigravity 的适配插件 [antigravity/agy-skill-evolution](antigravity/agy-skill-evolution/README.md)，复用同一套核心账本与 SemVer 逻辑，并使用独立的 `$PLUGIN_DATA/skill-lifecycle/` 队列目录：
+
+```bash
+python3 tools/install_antigravity_plugin.py
+```
+
+该命令会将自包含插件副本原子安装到 `~/.gemini/config/plugins/agy-skill-evolution/` 并运行冒烟测试，不影响 Codex 插件包。
+
 ## 项目边界
 
-本仓库只维护 `plugins/codex-skill-evolution/`。长任务压缩恢复、连续性计划工具和对应测试由 **Codex Continuity** 独立维护，不随本项目安装或发布。两项目可分别使用、维护和更新。
+Codex 分发包仅维护 `plugins/codex-skill-evolution/`；Antigravity 适配层位于 `antigravity/agy-skill-evolution/`。长任务压缩恢复、连续性计划工具和对应测试由 **Codex Continuity** 独立维护，不随本项目安装或发布。两项目可分别使用、维护和更新。
 
 ## 开发与验证
 

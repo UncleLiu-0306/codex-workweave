@@ -1,0 +1,11 @@
+{
+  "name": "agy-skill-evolution",
+  "displayName": "Antigravity Skill Evolution",
+  "version": "0.1.0",
+  "description": "Automatic per-turn Skill retrospective, compensation queue, and SemVer lifecycle management for Antigravity.",
+  "suggestedPrompts": [
+    "Review the current task and update or create a reusable Skill if a verified workflow emerged",
+    "Check pending or interrupted Skill review items in the Antigravity lifecycle queue",
+    "Bump a Skill version and record its changelog after verifying an update"
+  ]
+}
