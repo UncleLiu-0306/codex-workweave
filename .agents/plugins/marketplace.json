@@ -5,7 +5,7 @@
       "name": "codex-skill-evolution",
       "source": {
         "source": "local",
-        "path": "./plugins/codex-skill-evolution"
+        "path": "./codex/codex-skill-evolution"
       },
       "policy": {
         "installation": "AVAILABLE",

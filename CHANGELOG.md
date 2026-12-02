@@ -2,8 +2,8 @@
 
 ## 0.3.1 (unreleased)
 
-- 新增 Antigravity 插件适配层 `antigravity/agy-skill-evolution/`（`PreInvocation` / `Stop` Hook、`agy-skill-lifecycle` Skill 与独立 `$PLUGIN_DATA` 复盘账本），复用现有 `codex_skill_lifecycle.py` 核心逻辑，不改动 Codex 插件包。
-- 新增 `tools/install_antigravity_plugin.py` 打包与原子安装脚本，以及 `tests/test_antigravity_skill_evolution.py` 单元测试。
+- 新增 Antigravity 插件 `antigravity/agy-skill-evolution/`（`PreInvocation` / `Stop` Hook、`agy-skill-lifecycle` Skill 与独立 `$PLUGIN_DATA` 复盘账本）、原子安装脚本和测试。
+- 按宿主将插件、工具和测试放入 `codex/` 与 `antigravity/`。两套插件复用同一核心，Codex 0.3.0 可从新目录原地重装。
 
 ## 0.3.0
 
