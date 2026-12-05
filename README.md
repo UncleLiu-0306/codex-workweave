@@ -50,7 +50,7 @@ agy plugin list --json
 
 脚本会组装并测试插件，再安装到 `~/.gemini/config/plugins/agy-skill-evolution/`。确认列表中的 `agy-skill-evolution` 显示 `enabled: true`，且 Skill 包含 `agy-skill-lifecycle`。然后打开新对话使用。 [Antigravity 插件说明](antigravity/agy-skill-evolution/README.md)
 
-### Claude Code 0.1.2
+### Claude Code 0.1.3
 
 使用支持 `prompt_id` 和 `StopFailure` 的 Claude Code（已验证 2.1.337）。通过 GitHub 注册市场并安装。
 
@@ -67,7 +67,7 @@ cd codex-workweave
 python3 claude/tools/install_claude_plugin.py
 ```
 
-用 `claude plugin list --json` 确认 `workweave-skill-evolution@codex-workweave` 版本为 `0.1.1` 且 `enabled: true`，再开一个新对话。复盘账本默认保存在 `~/.claude/skill-lifecycle/`。旧版 `claude-skill-evolution` 需要按迁移步骤安装新 ID。 [Claude Code 更新与迁移](claude/claude-skill-evolution/README.md)
+用 `claude plugin list --json` 确认 `workweave-skill-evolution@codex-workweave` 版本为 `0.1.3` 且 `enabled: true`，再开一个新对话。复盘账本默认保存在 `~/.claude/skill-lifecycle/`。旧版 `claude-skill-evolution` 需要按迁移步骤安装新 ID。 [Claude Code 更新与迁移](claude/claude-skill-evolution/README.md)
 
 ### 第一次使用
 

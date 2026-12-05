@@ -108,12 +108,12 @@ python3 "$PLUGIN/hooks/entry.py" bump \
 
 - `UserPromptSubmit` 按聊天 ID 和 Claude Code 的 `prompt_id` 登记本轮记录，并注入本轮复盘标识与结清命令。
 - `PreToolUse` 仅在本轮尚未登记时补充登记和模型上下文，覆盖跨聊天消息等未触发 `UserPromptSubmit` 的工具任务；同轮重复工具调用只登记一次。
-- `Stop` 的阻止理由会成为客户端可见的 `HookPrompt`，不能用 `suppressOutput` 隐藏。仅使用简短收尾提示，不携带结清命令、路径、编号或占位符；完整步骤保留在提前注入的模型上下文和本 Skill 中。
+- `Stop` 的阻止理由会成为客户端可见的 `HookPrompt`，不能用 `suppressOutput` 隐藏。当 `UserPromptSubmit` 上下文注入可能因第三方路由丢失时，Stop 阻止理由会携带完整的结清命令、review_id 和输出说明，以保证模型能独立完成结清；正常直连路由下也可携带完整命令。阻止理由同时注明来源（已安装授权的 Stop Hook），以及结清后必须在最终回复里原样重述业务答案的要求。
 - `Stop` 检查本轮是否有完整结果；`applied`/`drafted` 还要检查最终回复中的"复盘："回执，`nothing_to_save` 不要求展示回执。遗漏时最多阻止结束一次，要求当前 Agent 补做。第二次仍遗漏则标记失败、保留补偿项并放行，不能无限循环。
 - `StopFailure` 把 API 错误对应的未结清轮次留待补偿。`SessionEnd` 处理离开会话时尚未完成的最后一轮。如果中断后留在同一会话，提交新提示时会收起上一轮未结清记录。后续聊天可接手失败、中断或遗漏项，处理前读取原会话对应轮次的证据。
 - 记录保存元数据、结果、理由、证据引用与哈希，不复制完整聊天、用户输入或凭据。旧记录保留，不批量改写历史结论。
 
-收到简短收尾补做提示且缺少本轮编号时，运行 `python3 "$PLUGIN/hooks/entry.py" status`，按当前 session_id 和 turn_id 精确匹配记录；身份未知时先查当前聊天的日志，不猜测或批量结清。补做完成后仍遵守条件显示规则，不把内部命令复述给用户。
+收到 Stop 补做提示时，提示中已包含完整的 settle 命令和 review_id，直接执行命令即可结清；执行完成后必须给出包含业务答案的完整文字回复（命令是内部记录，不影响业务答案输出）。若提示中没有 review_id，运行 `python3 "$PLUGIN/hooks/entry.py" status`，按当前 session_id 和 turn_id 精确匹配记录；身份未知时先查当前聊天的日志，不猜测或批量结清。补做完成后仍遵守条件显示规则，不把内部命令复述给用户。
 
 没有新方法时，用同一脚本的 `settle --review-id REVIEW_ID --status nothing_to_save --reason "具体原因" --evidence "原会话轮次或验证产物"` 结清。若只缺变更说明，使用 `settle` 的返回回执或精确读取本轮账本记录中的 `receipt`，不重复更新 Skill。
 

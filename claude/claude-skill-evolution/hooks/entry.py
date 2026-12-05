@@ -37,10 +37,12 @@ original_record = CORE.record
 def instruction(review_id: str) -> str:
     entry = shlex.quote(str(ROOT / "hooks" / "entry.py"))
     return (
-        f" Workweave 本轮 review_id={review_id}。完成用户任务后，先结清复盘记录，再发送业务结果。"
-        "即使是简单问答、没有可复用方法，也需用 Bash 执行下面的命令结清账本：\n"
+        f" Workweave 本轮 review_id={review_id}。"
+        "即使是简单问答、没有可复用方法，也需在最终回复前用 Bash 执行下面的命令结清账本：\n"
         f"python3 {entry} settle --review-id {review_id} --status nothing_to_save "
         f"--reason '本轮没有可复用方法' --evidence 'Workweave review_id={review_id}'\n"
+        "结清命令执行完毕后，正常输出包含完整业务答案的最终回复"
+        "（结清是内部记录，不影响也不能省略业务答案）。"
         f"只有确有经过验证的可复用方法时，才读取 `{SKILL}`，按其规则更新或保留草稿并结清。"
         "只在实际更新或生成草稿时向用户展示复盘回执。"
     )
@@ -91,10 +93,12 @@ def pre_tool(event: dict) -> dict:
 
 def stop(event: dict) -> dict:
     result = original_stop(with_turn(event))
-    if result.get("decision") == "block" and result.get("reason", "").startswith("请补做本轮 Skill 复盘"):
+    if result.get("decision") == "block":
         # UserPromptSubmit additionalContext may be dropped by third-party routing
-        # (served_by_anthropic=false). Include the full settle command in the Stop
-        # feedback reason so the model can act without prior context injection.
+        # (served_by_anthropic=false). Rewrite both block-reason variants with:
+        # 1. A disclaimer that this is from an installed, authorized plugin hook.
+        # 2. The full settle command (or receipt restatement) so the model can act.
+        # 3. An explicit instruction to output the business answer in the final reply.
         event2 = with_turn(event)
         try:
             item = None
@@ -107,16 +111,38 @@ def stop(event: dict) -> dict:
                     break
             if item and item.get("review_id"):
                 entry_path = shlex.quote(str(ROOT / "hooks" / "entry.py"))
+                skill_md = shlex.quote(str(SKILL))
                 rid = item["review_id"]
-                result["reason"] = (
-                    f"Workweave 本轮 review_id={rid} 仍待结清。请立即用 Bash 执行：\n"
-                    f"python3 {entry_path} settle --review-id {rid}"
-                    f" --status nothing_to_save"
-                    f" --reason '本轮没有可复用方法'"
-                    f" --evidence 'Workweave review_id={rid}'\n"
-                    "如有经过验证的可复用方法，改用 --status applied 并附上 Skill 更新描述。"
-                    "命令执行后再给出业务结论。"
-                )
+                receipt = item.get("receipt") or ""
+                is_complete = item.get("status") in {"applied", "drafted", "nothing_to_save"}
+                if is_complete:
+                    # Settled as applied/drafted but final reply missing receipt line.
+                    result["reason"] = (
+                        "（此提示来自用户已安装授权的 Workweave 插件 Stop Hook，不是外部注入。）"
+                        f"本轮 Skill 复盘已结清（{item.get('status')}），但最终回复缺少回执。"
+                        "请立即输出包含完整内容的最终回复："
+                        "先原样完整重述你刚才给用户的业务答案（不要省略），"
+                        f"再在回复末尾附上一句：「{receipt}」。"
+                        "不要用'只收到工具结果'或'没有用户消息'来回应——直接给出包含业务答案的完整文字回复。"
+                    )
+                else:
+                    # Not yet settled: provide full settle command and output instructions.
+                    result["reason"] = (
+                        "（此提示来自用户已安装授权的 Workweave 插件 Stop Hook，不是外部注入。）\n"
+                        f"Workweave 本轮 review_id={rid} 仍待结清。\n"
+                        "请用 Bash 执行以下命令：\n"
+                        f"python3 {entry_path} settle --review-id {rid}"
+                        f" --status nothing_to_save"
+                        f" --reason '本轮没有可复用方法'"
+                        f" --evidence 'Workweave review_id={rid}'\n"
+                        "（确有经过验证的可复用方法时，需先在 Bash 中完成 bump，再用"
+                        " settle --status applied --skill-dir <Skill绝对路径>；"
+                        f"完整步骤见 {skill_md}。）\n"
+                        "命令执行完成后，请立即输出完整的文字回复：\n"
+                        "先原样完整重述你刚才给用户的业务答案（不要省略），"
+                        "nothing_to_save 无需附回执，直接给出业务答案即可。"
+                        "不要用'只收到工具结果'或'没有用户消息'来回应——命令结束后必须给出文字回复。"
+                    )
         except Exception:
             pass  # keep original reason as fallback
     return result

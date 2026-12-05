@@ -1,6 +1,6 @@
 # Claude Code Skill Evolution
 
-安装 ID 为 `workweave-skill-evolution@codex-workweave`。安装步骤见 [仓库 README](../../README.md#claude-code-011)。
+安装 ID 为 `workweave-skill-evolution@codex-workweave`。安装步骤见 [仓库 README](../../README.md#claude-code-013)。
 
 插件包含一个 `claude-skill-lifecycle` Skill 和五个 Hook。Claude Code 用 `prompt_id` 标识每轮。复盘账本默认保存在 `~/.claude/skill-lifecycle/`，若设置了 `CLAUDE_CONFIG_DIR` 则使用该目录下的 `skill-lifecycle/`，也可用 `CLAUDE_SKILL_LIFECYCLE_ROOT` 单独指定。
 

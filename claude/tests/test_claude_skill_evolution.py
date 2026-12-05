@@ -269,6 +269,58 @@ class HookFlowTests(unittest.TestCase):
                                       "last_assistant_message": "task done"})
         self.assertNotEqual(stop2.get("decision"), "block")
 
+    def test_stop_reason_disclaims_injection_and_requires_answer(self):
+        """Stop 拦截理由注明授权来源，并要求模型重述业务答案、给出 applied 完整参数说明。"""
+        event = {"session_id": "hook-session-restate", "prompt_id": "hook-turn-restate",
+                 "cwd": self._tmpdir}
+        self._call(["prompt"], event)
+        stop_event = {**event, "stop_hook_active": False,
+                      "last_assistant_message": "task done"}
+        stop1 = self._call(["stop"], stop_event)
+        self.assertEqual(stop1.get("decision"), "block")
+        reason = stop1.get("reason", "")
+        # 授权来源声明（缓解被误判为 prompt injection）
+        self.assertIn("已安装授权", reason)
+        self.assertIn("不是外部注入", reason)
+        # 要求在最终回复里原样重述业务答案（修复丢答案）
+        self.assertIn("原样完整重述", reason)
+        self.assertIn("业务答案", reason)
+        self.assertIn("工具结果", reason)
+        # applied 分支必须提及 --skill-dir 与 bump 前置（修复缺必填参数提示）
+        self.assertIn("applied", reason)
+        self.assertIn("--skill-dir", reason)
+        self.assertIn("bump", reason)
+
+    def test_stop_receipt_missing_branch(self):
+        """applied 结清但最终回复缺回执时，拦截理由要求补回执并保留业务答案。"""
+        event = {"session_id": "hook-session-receipt", "prompt_id": "hook-turn-receipt",
+                 "cwd": self._tmpdir}
+        self._call(["prompt"], event)
+        status = self._call(["status"])
+        review_id = next(p["review_id"] for p in status["pending"]
+                         if p["session_id"] == "hook-session-receipt")
+        # 直接把账本记录改为已 applied 但缺回执展示
+        state = self._config / "skill-lifecycle"
+        q = state / "review-queue.jsonl"
+        import json as _json
+        lines = q.read_text(encoding="utf-8").strip().split("\n")
+        rec = _json.loads(lines[-1])
+        rec["status"] = "applied"
+        rec["receipt"] = "复盘：已更新 test-skill 1.0.1，测试回执"
+        rec["skill_updates"] = [{"path": "/tmp/test-skill", "version": "1.0.1",
+                                 "skill_sha256": "x"}]
+        rec.pop("stop_retry_count", None)
+        lines[-1] = _json.dumps(rec, ensure_ascii=False)
+        q.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        stop_event = {**event, "stop_hook_active": False,
+                      "last_assistant_message": "业务答案63，但没有回执"}
+        stop1 = self._call(["stop"], stop_event)
+        self.assertEqual(stop1.get("decision"), "block")
+        reason = stop1.get("reason", "")
+        self.assertIn("缺少回执", reason)
+        self.assertIn("复盘：已更新 test-skill", reason)
+        self.assertIn("原样完整重述", reason)
+
     def test_exit_and_api_failure_preserve_exact_pending_turn(self):
         for hook in ("SessionEnd", "StopFailure"):
             with self.subTest(hook=hook):

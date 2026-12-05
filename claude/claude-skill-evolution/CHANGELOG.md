@@ -1,3 +1,12 @@
+## 0.1.3 - 2026-12-05
+
+- 修复 Stop 拦截后模型丢失原业务答案（Bug A）：Stop reason 现在明确要求模型在执行结清命令后输出包含完整业务答案的文字回复。
+- 修复 applied 分支缺少必填参数说明（Bug C）：Stop reason 不再给出不完整的 applied 命令，改为指向 SKILL.md 的完整 bump+settle 流程。
+- 缓解 Stop 被误判为 prompt injection（Bug B）：所有 Stop 拦截理由均注明「此提示来自用户已安装授权的 Workweave 插件 Stop Hook」。
+- 同步处理已结清但缺少回执的情形（applied/drafted 结清后 Stop 再次触发时）。
+- 更新 UserPromptSubmit 注入文本，明确说明结清不影响业务答案的输出。
+- 更新随包 SKILL.md，Stop 队列处理节反映实际携带完整命令的行为（25 项测试）。
+
 ## 0.1.2
 
 - 修复 Stop 拦截反馈不含结清命令：Tuftech 路由下 `additionalContext` 未送达模型时，Stop 理由里只有提示没有命令，模型无法执行。现在 Stop 拦截直接嵌入完整 `entry.py settle` 命令，不再依赖 Hook 上下文注入。
