@@ -1,5 +1,10 @@
 # 变更记录
 
+## 0.4.1 (2026-12-05)
+
+- Claude Code 插件 0.1.1 使用 `workweave-skill-evolution` 安装 ID 和自包含包，脚本改由宿主原生安装及启用。
+- 适配 Claude Code 的 `prompt_id`、`StopFailure` 和会话结束事件，补齐每轮复盘及中断补偿。
+
 ## 0.4.0 (2026-12-05)
 
 - 新增 Claude Code 插件 `claude/claude-skill-evolution/`：复用 Codex 自进化核心，状态账本隔离到 `~/.claude/skill-lifecycle/`，Hook 改用 `${CLAUDE_PLUGIN_ROOT}`。

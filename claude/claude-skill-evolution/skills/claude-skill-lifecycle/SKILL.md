@@ -2,7 +2,7 @@
 name: claude-skill-lifecycle
 description: 管理 Claude Code Skill 的生成、复盘、命名、版本、验证和回滚。用于完成可复用流程后自动沉淀规则，或发现已有 Skill 需要更新时。
 metadata:
-  version: 1.0.0
+  version: 1.0.1
   language: zh-CN
   scope: claude
 ---
@@ -53,9 +53,7 @@ metadata:
 - Hermes 的全局 `skills.external_dirs` 已指向 `~/.agents/skills`，因此跨运行时通用 Skill 不再复制到 `~/.hermes/skills`；配置变更通常在 Hermes 下次启动或重载配置后生效。
 - 同名 Skill 不合并。多个运行时都能读取 `.agents/skills` 时只保留这一份；必须放在其他目录时，指定一个权威源，副本由同步工具生成并校验，不允许两份正文独立修改。
 - 迁移已有全局 Skill 前，先查调用方、项目根和同名冲突；不能因为目录相似就批量移动。
-- 当前目录盘点和逐项迁移顺序见 [skill-migration-inventory.md](references/skill-migration-inventory.md)。
-
-## 命名
+- ## 命名
 
 Skill 目录和 frontmatter 的 `name` 使用小写英文 kebab-case：
 
@@ -108,11 +106,11 @@ python3 "$PLUGIN/hooks/entry.py" bump \
 
 生命周期 Hook 不执行语义判断、不直接改 Skill，也不在 Hook 中启动第二个模型会话。正常复盘由当前线程在最终回复前完成：
 
-- `UserPromptSubmit` 按聊天 ID 和轮次 ID 登记本轮记录，并注入本轮复盘标识与结清命令。
-- `PreToolUse` 仅在本轮尚未登记时补充登记和模型上下文，覆盖跨聊天消息等未触发 `UserPromptSubmit` 的工具任务；同轮重复工具调用不重复注入。
+- `UserPromptSubmit` 按聊天 ID 和 Claude Code 的 `prompt_id` 登记本轮记录，并注入本轮复盘标识与结清命令。
+- `PreToolUse` 仅在本轮尚未登记时补充登记和模型上下文，覆盖跨聊天消息等未触发 `UserPromptSubmit` 的工具任务；同轮重复工具调用只登记一次。
 - `Stop` 的阻止理由会成为客户端可见的 `HookPrompt`，不能用 `suppressOutput` 隐藏。仅使用简短收尾提示，不携带结清命令、路径、编号或占位符；完整步骤保留在提前注入的模型上下文和本 Skill 中。
 - `Stop` 检查本轮是否有完整结果；`applied`/`drafted` 还要检查最终回复中的"复盘："回执，`nothing_to_save` 不要求展示回执。遗漏时最多阻止结束一次，要求当前 Agent 补做。第二次仍遗漏则标记失败、保留补偿项并放行，不能无限循环。
-- `Interrupt` 把未完成的当前轮保留为补偿项；`SessionEnd` 只补记未完成的最后一轮，已有本轮记录时不重复入队。后续任意聊天可接手失败、中断或遗漏项，先读取原会话对应轮次的证据，不能拿当前聊天的结论批量结清旧项。
+- `StopFailure` 把 API 错误对应的未结清轮次留待补偿。`SessionEnd` 处理离开会话时尚未完成的最后一轮。如果中断后留在同一会话，提交新提示时会收起上一轮未结清记录。后续聊天可接手失败、中断或遗漏项，处理前读取原会话对应轮次的证据。
 - 记录保存元数据、结果、理由、证据引用与哈希，不复制完整聊天、用户输入或凭据。旧记录保留，不批量改写历史结论。
 
 收到简短收尾补做提示且缺少本轮编号时，运行 `python3 "$PLUGIN/hooks/entry.py" status`，按当前 session_id 和 turn_id 精确匹配记录；身份未知时先查当前聊天的日志，不猜测或批量结清。补做完成后仍遵守条件显示规则，不把内部命令复述给用户。
@@ -140,7 +138,7 @@ python3 "$PLUGIN/hooks/entry.py" settle \
 
 ## 状态目录
 
-复盘账本和补偿队列保存在 `$CLAUDE_SKILL_LIFECYCLE_ROOT`，默认为 `~/.claude/skill-lifecycle/`，与 Codex 的 `~/.codex/skill-lifecycle/` 互相隔离。
+复盘账本和补偿队列保存在 `$CLAUDE_SKILL_LIFECYCLE_ROOT`，默认为 Claude Code 配置目录下的 `skill-lifecycle/`。默认配置目录为 `~/.claude/`，使用 `CLAUDE_CONFIG_DIR` 时随其切换。
 
 ## 周期整理
 

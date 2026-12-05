@@ -2,9 +2,9 @@
 
 ## 一个仓库，一份权威实现
 
-Workweave 维护 Codex 和 Antigravity 的 Skill 自进化。源码、工具和测试归入 `codex/` 与 `antigravity/`。`codex-workweave` marketplace 从仓库根目录注册 `codex/codex-skill-evolution/`。根目录的旧源码、工具与测试入口是兼容链接。
+Workweave 维护 Codex、Antigravity 和 Claude Code 的 Skill 自进化。各宿主的源码、工具和测试分别归入 `codex/`、`antigravity/` 与 `claude/`。`codex-workweave` marketplace 从仓库根目录注册 `codex/codex-skill-evolution/`。根目录的旧源码、工具与测试入口是兼容链接。
 
-Antigravity 使用 `antigravity/tools/install_antigravity_plugin.py` 打包适配层，并从 Codex 插件源码复制核心和项目别名参考。两个宿主各自安装并维护各自的账本。
+Antigravity 使用 `antigravity/tools/install_antigravity_plugin.py` 打包适配层，并从 Codex 插件源码复制核心和项目别名参考。Claude Code 的市场安装使用仓库里的自包含包，维护共享核心时须同步生成文件。三个宿主各自安装并维护各自的账本。 [Claude Code 更新与迁移](../claude/claude-skill-evolution/README.md)
 
 源码、Codex 安装缓存和用户运行数据是三层不同内容。修改源码并验证后再更新安装；不手改缓存，不把私人聊天、队列、备份或验收报告加入源码包。项目 Git 目录不依赖其他仓库或 worktree。
 

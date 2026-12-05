@@ -49,14 +49,14 @@
         ]
       }
     ],
-    "Interrupt": [
+    "StopFailure": [
       {
         "hooks": [
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/entry.py\" record",
             "timeout": 10,
-            "statusMessage": "Preserving interrupted Skill review"
+            "statusMessage": "Preserving failed Skill review"
           }
         ]
       }

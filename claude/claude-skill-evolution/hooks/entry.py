@@ -1,62 +1,113 @@
 #!/usr/bin/env python3
-"""Claude Code 安装路径适配；旧核心原字节保留，状态与版本逻辑不改。"""
+"""Adapt Claude Code hook events and paths to the shared lifecycle engine."""
 import importlib.util
 import os
+from pathlib import Path
 import re
 import shlex
-from pathlib import Path
 
 HOME = Path.home()
+CONFIG = Path(os.environ.get("CLAUDE_CONFIG_DIR") or HOME / ".claude").expanduser().resolve()
 ROOT = Path(__file__).resolve().parents[1]
+SKILL = ROOT / "skills" / "claude-skill-lifecycle" / "SKILL.md"
 
-# 设置 Claude Code 专属路径，必须在加载核心模块前完成（核心模块级变量依赖这些 env var）
-os.environ.setdefault("CODEX_SKILL_LIFECYCLE_ROOT", str(HOME / ".claude" / "skill-lifecycle"))
-os.environ.setdefault("CODEX_RECOVERY_SESSIONS_ROOT", str(HOME / ".claude" / "projects"))
-os.environ.setdefault(
-    "CODEX_SKILL_ALLOWED_ROOTS",
-    os.pathsep.join([
-        str(HOME / ".claude" / "skills"),
-        str(HOME / ".codex" / "skills"),
-        str(HOME / ".agents" / "skills"),
-        str(HOME / ".hermes" / "skills"),
-    ]),
+os.environ["CODEX_SKILL_LIFECYCLE_ROOT"] = os.environ.get(
+    "CLAUDE_SKILL_LIFECYCLE_ROOT", str(CONFIG / "skill-lifecycle")
 )
+os.environ["CODEX_RECOVERY_SESSIONS_ROOT"] = str(CONFIG / "projects")
+os.environ["CODEX_SKILL_ALLOWED_ROOTS"] = os.pathsep.join([
+    str(CONFIG / "skills"),
+    str(HOME / ".codex" / "skills"),
+    str(HOME / ".agents" / "skills"),
+    str(HOME / ".hermes" / "skills"),
+])
 
 SPEC = importlib.util.spec_from_file_location(
-    "claude_skill_lifecycle_core",
-    ROOT / "hooks" / "codex_skill_lifecycle.py",
+    "claude_skill_lifecycle_core", ROOT / "hooks" / "codex_skill_lifecycle.py"
 )
 CORE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CORE)
 
-original_instruction = CORE.review_instruction
 original_prompt = CORE.prompt
+original_pre_tool = CORE.pre_tool
+original_stop = CORE.stop
+original_record = CORE.record
 
 
 def instruction(review_id: str) -> str:
-    return re.sub(
-        r"python3 [^\n]*?/\.codex/hooks/codex_skill_lifecycle\.py",
-        lambda _: "python3 " + shlex.quote(str(ROOT / "hooks" / "entry.py")),
-        original_instruction(review_id),
+    entry = shlex.quote(str(ROOT / "hooks" / "entry.py"))
+    return (
+        f" Workweave 本轮 review_id={review_id}。完成用户任务后，先结清复盘记录，再发送业务结果。"
+        "即使是简单问答、没有可复用方法，也需用 Bash 执行下面的命令结清账本：\n"
+        f"python3 {entry} settle --review-id {review_id} --status nothing_to_save "
+        f"--reason '本轮没有可复用方法' --evidence 'Workweave review_id={review_id}'\n"
+        f"只有确有经过验证的可复用方法时，才读取 `{SKILL}`，按其规则更新或保留草稿并结清。"
+        "只在实际更新或生成草稿时向用户展示复盘回执。"
     )
+
+
+def with_turn(event: dict) -> dict:
+    prompt_id = event.get("prompt_id")
+    return dict(event, turn_id=prompt_id) if prompt_id else event
 
 
 def prompt(event: dict) -> dict:
+    event = with_turn(event)
+    if event.get("turn_id") and event.get("session_id"):
+        # Claude does not fire Stop on Esc. The next prompt in this session
+        # can recover the earlier turn even if the session stayed open.
+        with CORE.locked():
+            records = CORE.read_records()
+            abandoned = [
+                item for item in records
+                if item.get("status") == "pending"
+                and item.get("session_id") == event["session_id"]
+                and item.get("turn_id") != event["turn_id"]
+            ]
+            for item in abandoned:
+                item.update(status="failed", ended_at=CORE.now(),
+                            reason="上一轮未结清，留待补偿")
+            if abandoned:
+                CORE.replace_records(records)
     result = original_prompt(event)
     output = result["hookSpecificOutput"]
     output["additionalContext"] = re.sub(
-        r"`[^`]+/(?:\.codex|\.claude)/skills/(?:codex|claude)-skill-lifecycle/SKILL\.md`",
-        lambda _: "`" + str(ROOT / "skills" / "claude-skill-lifecycle" / "SKILL.md") + "`",
+        r"本轮任务完成后、最终回复前就地复盘，读取 `[^`]+/\.codex/skills/codex-skill-lifecycle/SKILL\.md`。",
+        "",
         output["additionalContext"],
-    )
-    output["additionalContext"] = output["additionalContext"].replace(
-        str(HOME), "~"
-    )
+    ).lstrip()
     return result
+
+
+def pre_tool(event: dict) -> dict:
+    result = original_pre_tool(with_turn(event))
+    output = result.get("hookSpecificOutput")
+    if output:
+        output["additionalContext"] = output["additionalContext"].replace(
+            "本轮任务完成后、最终回复前按 codex-skill-lifecycle Skill 就地复盘。", ""
+        )
+    return result
+
+
+def stop(event: dict) -> dict:
+    result = original_stop(with_turn(event))
+    if result.get("reason", "").startswith("请补做本轮 Skill 复盘"):
+        result["reason"] = "请补做本轮 Skill 复盘。用工具执行本轮登记时提供的结清命令，再给出用户的业务结果。"
+    return result
+
+
+def record(event: dict) -> dict:
+    event = with_turn(event)
+    if event.get("hook_event_name") == "StopFailure":
+        event = dict(event, hook_event_name="Interrupt")
+    return original_record(event)
 
 
 CORE.review_instruction = instruction
 CORE.prompt = prompt
+CORE.pre_tool = pre_tool
+CORE.stop = stop
+CORE.record = record
 
 if __name__ == "__main__":
     CORE.main()

@@ -4,12 +4,11 @@
     "name": "UncleLiu-0306"
   },
   "metadata": {
-    "description": "Skill 自进化插件集合——帮助 Codex、Antigravity 和 Claude Code 把已验证的做事方法沉淀为可复用 Skill。",
-    "homepage": "https://github.com/UncleLiu-0306/codex-workweave"
+    "description": "Skill 自进化插件集合——帮助 Codex、Antigravity 和 Claude Code 把已验证的做事方法沉淀为可复用 Skill。"
   },
   "plugins": [
     {
-      "name": "claude-skill-evolution",
+      "name": "workweave-skill-evolution",
       "source": "./claude/claude-skill-evolution",
       "description": "在 Claude Code 中实现 Skill 自进化：每轮任务后自动复盘，沉淀可复用方法，保持账本隔离。",
       "category": "Productivity",

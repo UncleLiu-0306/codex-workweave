@@ -50,16 +50,16 @@ agy plugin list --json
 
 脚本会组装并测试插件，再安装到 `~/.gemini/config/plugins/agy-skill-evolution/`。确认列表中的 `agy-skill-evolution` 显示 `enabled: true`，且 Skill 包含 `agy-skill-lifecycle`。然后打开新对话使用。 [Antigravity 插件说明](antigravity/agy-skill-evolution/README.md)
 
-### Claude Code 0.1.0
+### Claude Code 0.1.1
 
-Claude Code 插件通过仓库根目录的 `.claude-plugin/marketplace.json` 安装。
+使用支持 `prompt_id` 和 `StopFailure` 的 Claude Code（已验证 2.1.337）。通过 GitHub 注册市场并安装。
 
 ```bash
 claude plugin marketplace add UncleLiu-0306/codex-workweave
-claude plugin install claude-skill-evolution@codex-workweave
+claude plugin install workweave-skill-evolution@codex-workweave
 ```
 
-也可以克隆仓库后用安装脚本完成本地安装（含 smoke 测试，并自动启用插件和 Skill）。
+也可以克隆仓库，用脚本检查包内容并由 Claude Code 从当前目录安装。
 
 ```bash
 git clone https://github.com/UncleLiu-0306/codex-workweave.git
@@ -67,7 +67,7 @@ cd codex-workweave
 python3 claude/tools/install_claude_plugin.py
 ```
 
-安装后开一个新对话确认生效。Claude Code 的复盘账本保存在 `~/.claude/skill-lifecycle/`，与 Codex 的 `~/.codex/skill-lifecycle/` 互相隔离。
+用 `claude plugin list --json` 确认 `workweave-skill-evolution@codex-workweave` 版本为 `0.1.1` 且 `enabled: true`，再开一个新对话。复盘账本默认保存在 `~/.claude/skill-lifecycle/`。旧版 `claude-skill-evolution` 需要按迁移步骤安装新 ID。 [Claude Code 更新与迁移](claude/claude-skill-evolution/README.md)
 
 ### 第一次使用
 
@@ -77,7 +77,7 @@ python3 claude/tools/install_claude_plugin.py
 
 - `codex/` 存放 Codex 插件、迁移工具与测试，根目录的 marketplace 指向其中的插件目录。
 - `antigravity/` 存放 Antigravity 插件、打包安装脚本与测试。打包时从 Codex 插件源码复制共享核心。
-- `claude/` 存放 Claude Code 插件、安装脚本与测试，同样从 Codex 插件源码复制共享核心；根目录 `.claude-plugin/marketplace.json` 是 Claude Code 插件市场入口。
+- `claude/` 存放 Claude Code 插件、安装脚本与测试，随插件提交从 Codex 源码生成的共享核心副本；根目录 `.claude-plugin/marketplace.json` 是 Claude Code 插件市场入口。
 
 长任务压缩恢复、连续性计划工具和对应测试由 **Codex Continuity** 独立维护。
 
@@ -97,7 +97,7 @@ python3 -B -m unittest discover -s claude/tests -v
 - [原样抽离的历史范围](docs/skill-evolution-plan.md)
 - [版本变更](CHANGELOG.md)
 
-聊天、凭据、运行队列、计划状态和私人验收材料不进公开包。实际宿主加载和模型复盘行为需要通过真实 Codex 验收，模拟响应不替代这些结论。
+聊天、凭据、运行队列、计划状态和私人验收材料不进公开包。各宿主的安装和 Hook 行为在对应客户端验收。用本地模型响应回放可验证 Hook 和账本行为，真实模型复盘效果需另取证。
 
 ## 许可证
 

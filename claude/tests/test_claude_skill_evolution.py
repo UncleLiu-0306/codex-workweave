@@ -4,73 +4,38 @@ import importlib.util
 import json
 import os
 from pathlib import Path
-import re
-import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
-from typing import Optional
+from unittest.mock import patch
 
 
 CLAUDE = Path(__file__).resolve().parents[1]
 REPO = CLAUDE.parent
 PACKAGE = CLAUDE / "claude-skill-evolution"
-CORE_PATH = REPO / "codex" / "codex-skill-evolution" / "hooks" / "codex_skill_lifecycle.py"
 ENTRY = PACKAGE / "hooks" / "entry.py"
 HOOKS_JSON = PACKAGE / "hooks" / "hooks.json"
 SKILL_MD = PACKAGE / "skills" / "claude-skill-lifecycle" / "SKILL.md"
 
 
-ENV_KEYS = (
-    "CODEX_SKILL_LIFECYCLE_ROOT",
-    "CODEX_RECOVERY_SESSIONS_ROOT",
-    "CODEX_SKILL_ALLOWED_ROOTS",
-)
-
-
-def _load_entry(state_root: Optional[Path] = None, skill_root: Optional[Path] = None) -> object:
-    """在隔离 env 下加载 entry 模块；state_root 为 None 时验证默认路径。"""
-    env_backup = {k: os.environ.get(k) for k in ENV_KEYS}
+def _load_entry(config: Path, state_root: Path | None = None):
+    overrides = {"CLAUDE_CONFIG_DIR": str(config)}
     if state_root is not None:
-        os.environ["CODEX_SKILL_LIFECYCLE_ROOT"] = str(state_root)
-        os.environ["CODEX_RECOVERY_SESSIONS_ROOT"] = str(state_root / "projects")
-        os.environ["CODEX_SKILL_ALLOWED_ROOTS"] = str(skill_root or (state_root / "skills"))
-    else:
-        for k in ENV_KEYS:
-            os.environ.pop(k, None)
-    # 确保每次加载都是全新模块（避免核心模块级 PATH 变量污染）
-    for mod_name in list(sys.modules):
-        if "skill_lifecycle" in mod_name or "claude_skill" in mod_name:
-            del sys.modules[mod_name]
-    spec = importlib.util.spec_from_file_location("test_entry", ENTRY)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    # 恢复 env
-    for k, v in env_backup.items():
-        if v is None:
-            os.environ.pop(k, None)
-        else:
-            os.environ[k] = v
+        overrides["CLAUDE_SKILL_LIFECYCLE_ROOT"] = str(state_root)
+    with patch.dict(os.environ, overrides):
+        if state_root is None:
+            os.environ.pop("CLAUDE_SKILL_LIFECYCLE_ROOT", None)
+        spec = importlib.util.spec_from_file_location("test_entry", ENTRY)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
     return mod
 
 
-def _call_entry(args: list[str], stdin_obj: dict | None = None,
-                state_root: str | None = None, skill_root: str | None = None,
-                env_extra: dict | None = None) -> dict:
-    """子进程调用 entry.py，完全隔离 env。"""
-    env = {
-        k: v for k, v in os.environ.items()
-        if k not in ("CODEX_SKILL_LIFECYCLE_ROOT", "CODEX_RECOVERY_SESSIONS_ROOT", "CODEX_SKILL_ALLOWED_ROOTS")
-    }
-    if state_root:
-        env["CODEX_SKILL_LIFECYCLE_ROOT"] = state_root
-        env["CODEX_RECOVERY_SESSIONS_ROOT"] = str(Path(state_root) / "projects")
-    if skill_root:
-        env["CODEX_SKILL_ALLOWED_ROOTS"] = skill_root
-    if env_extra:
-        env.update(env_extra)
+def _call_entry(args: list[str], stdin_obj: dict | None = None, config=None) -> dict:
+    env = dict(os.environ, CLAUDE_CONFIG_DIR=str(config))
+    env.pop("CLAUDE_SKILL_LIFECYCLE_ROOT", None)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     proc = subprocess.run(
         [sys.executable, str(ENTRY), *args],
@@ -94,7 +59,7 @@ class StructureTests(unittest.TestCase):
         self.assertTrue(HOOKS_JSON.is_file(), f"hooks.json missing: {HOOKS_JSON}")
         data = json.loads(HOOKS_JSON.read_text(encoding="utf-8"))
         self.assertIn("hooks", data)
-        for event in ("UserPromptSubmit", "PreToolUse", "Stop"):
+        for event in ("UserPromptSubmit", "PreToolUse", "Stop", "StopFailure", "SessionEnd"):
             self.assertIn(event, data["hooks"], f"missing hook event: {event}")
 
     def test_hooks_use_plugin_root_var(self):
@@ -112,13 +77,14 @@ class StructureTests(unittest.TestCase):
     def test_entry_py_exists(self):
         self.assertTrue(ENTRY.is_file(), f"entry.py missing: {ENTRY}")
 
-    def test_core_symlink_resolves(self):
-        core_link = PACKAGE / "hooks" / "codex_skill_lifecycle.py"
-        self.assertTrue(core_link.exists(), "core symlink broken")
-        self.assertTrue(core_link.is_symlink() or core_link.is_file(),
-                        "core should be symlink or file")
-        self.assertEqual(core_link.resolve(), CORE_PATH.resolve(),
-                         "core symlink should point to codex plugin core")
+    def test_portable_core_matches_maintainer_recipe(self):
+        core = PACKAGE / "hooks" / "codex_skill_lifecycle.py"
+        recipe = importlib.util.spec_from_file_location("installer", CLAUDE / "tools/install_claude_plugin.py")
+        installer = importlib.util.module_from_spec(recipe)
+        recipe.loader.exec_module(installer)
+        installer.check_bundle()
+        self.assertFalse(core.is_symlink())
+        self.assertNotIn(str(Path.home()) + "/.codex", core.read_text())
 
     def test_skill_md_exists(self):
         self.assertTrue(SKILL_MD.is_file(), f"SKILL.md missing: {SKILL_MD}")
@@ -152,27 +118,28 @@ class StructureTests(unittest.TestCase):
         data = json.loads(mkt.read_text(encoding="utf-8"))
         self.assertEqual(data["name"], "codex-workweave")
         names = [p["name"] for p in data.get("plugins", [])]
-        self.assertIn("claude-skill-evolution", names)
+        manifest = json.loads((PACKAGE / ".claude-plugin/plugin.json").read_text())
+        self.assertIn(manifest["name"], names)
+        self.assertFalse(manifest["name"].startswith("claude-"))
 
 
 class EntryEnvIsolationTests(unittest.TestCase):
     """entry.py 设置 Claude Code 专属路径，不影响 Codex 账本。"""
 
-    def test_state_root_defaults_to_claude(self):
-        mod = _load_entry()
-        self.assertIn(".claude", str(mod.CORE.STATE_ROOT))
-        self.assertNotIn(".codex", str(mod.CORE.STATE_ROOT))
+    def test_config_controls_state_transcripts_and_skill_roots(self):
+        with tempfile.TemporaryDirectory(prefix="claude-config-") as tmp:
+            config = Path(tmp) / "claude-config"
+            with patch.dict(os.environ, {"CODEX_SKILL_LIFECYCLE_ROOT": str(Path(tmp) / "codex-ledger")}):
+                mod = _load_entry(config)
+            self.assertEqual(mod.CORE.STATE_ROOT, config.resolve() / "skill-lifecycle")
+            self.assertEqual(mod.CORE.SESSION_ROOT, config.resolve() / "projects")
+            self.assertIn(config.resolve() / "skills", mod.CORE.ALLOWED_SKILL_ROOTS)
 
-    def test_allowed_roots_includes_claude_skills(self):
-        mod = _load_entry()
-        roots = str(mod.CORE.ALLOWED_SKILL_ROOTS)
-        self.assertIn(".claude", roots)
-        self.assertIn(".agents", roots)
-
-    def test_codex_state_root_not_used(self):
-        mod = _load_entry()
-        state = str(mod.CORE.STATE_ROOT)
-        self.assertNotIn("/.codex/skill-lifecycle", state)
+    def test_claude_state_override(self):
+        with tempfile.TemporaryDirectory(prefix="claude-config-") as tmp:
+            root = Path(tmp)
+            mod = _load_entry(root / "config", root / "custom-state")
+            self.assertEqual(mod.CORE.STATE_ROOT.resolve(), root.resolve() / "custom-state")
 
 
 class EntryPathPatchTests(unittest.TestCase):
@@ -192,7 +159,7 @@ class EntryPathPatchTests(unittest.TestCase):
             mod = _load_entry(Path(tmp) / "state")
             event = {
                 "session_id": "test-patch-session",
-                "turn_id": "test-patch-turn",
+                "prompt_id": "test-patch-turn",
                 "cwd": tmp,
             }
             result = mod.prompt(event)
@@ -208,19 +175,16 @@ class HookFlowTests(unittest.TestCase):
 
     def setUp(self):
         self._tmpdir = tempfile.mkdtemp(prefix="claude-hook-test-")
-        self._state = str(Path(self._tmpdir) / "state")
-        self._skills = str(Path(self._tmpdir) / "skills")
+        self._config = Path(self._tmpdir) / "claude-config"
 
     def tearDown(self):
         shutil.rmtree(self._tmpdir, ignore_errors=True)
 
     def _call(self, args, stdin_obj=None):
-        return _call_entry(args, stdin_obj,
-                           state_root=self._state,
-                           skill_root=self._skills)
+        return _call_entry(args, stdin_obj, config=self._config)
 
     def test_prompt_registers_pending(self):
-        event = {"session_id": "hook-session-1", "turn_id": "hook-turn-1", "cwd": self._tmpdir}
+        event = {"session_id": "hook-session-1", "prompt_id": "hook-turn-1", "cwd": self._tmpdir}
         result = self._call(["prompt"], event)
         self.assertEqual(result.get("continue"), True)
         ctx = result.get("hookSpecificOutput", {}).get("additionalContext", "")
@@ -229,14 +193,14 @@ class HookFlowTests(unittest.TestCase):
         self.assertEqual(len(status["pending"]), 1)
 
     def test_pre_tool_registers_if_no_prompt(self):
-        event = {"session_id": "hook-session-2", "turn_id": "hook-turn-2", "cwd": self._tmpdir}
+        event = {"session_id": "hook-session-2", "prompt_id": "hook-turn-2", "cwd": self._tmpdir}
         result = self._call(["pre-tool"], event)
         self.assertEqual(result.get("continue"), True)
         status = self._call(["status"])
         self.assertGreaterEqual(len(status["pending"]), 1)
 
     def test_settle_nothing_to_save(self):
-        event = {"session_id": "hook-session-3", "turn_id": "hook-turn-3", "cwd": self._tmpdir}
+        event = {"session_id": "hook-session-3", "prompt_id": "hook-turn-3", "cwd": self._tmpdir}
         self._call(["prompt"], event)
         status = self._call(["status"])
         review_id = status["pending"][0]["review_id"]
@@ -251,7 +215,7 @@ class HookFlowTests(unittest.TestCase):
         self.assertEqual(settle["status"], "nothing_to_save")
 
     def test_stop_allows_after_settled(self):
-        event = {"session_id": "hook-session-4", "turn_id": "hook-turn-4", "cwd": self._tmpdir}
+        event = {"session_id": "hook-session-4", "prompt_id": "hook-turn-4", "cwd": self._tmpdir}
         self._call(["prompt"], event)
         status = self._call(["status"])
         review_id = status["pending"][0]["review_id"]
@@ -265,7 +229,7 @@ class HookFlowTests(unittest.TestCase):
                             f"stop should not block after settle: {stop_res}")
 
     def test_stop_blocks_once_if_not_settled(self):
-        event = {"session_id": "hook-session-5", "turn_id": "hook-turn-5", "cwd": self._tmpdir}
+        event = {"session_id": "hook-session-5", "prompt_id": "hook-turn-5", "cwd": self._tmpdir}
         self._call(["prompt"], event)
         stop_event = {**event, "stop_hook_active": False, "last_assistant_message": "task done"}
         stop1 = self._call(["stop"], stop_event)
@@ -277,19 +241,35 @@ class HookFlowTests(unittest.TestCase):
         self.assertNotEqual(stop2.get("decision"), "block",
                             f"second stop should not block: {stop2}")
 
-    def test_record_on_session_end(self):
-        event = {
-            "session_id": "hook-session-6",
-            "turn_id": "hook-turn-6",
-            "cwd": self._tmpdir,
-            "hook_event_name": "SessionEnd",
-        }
-        result = self._call(["record"], event)
-        self.assertEqual(result.get("continue"), True)
+    def test_exit_and_api_failure_preserve_exact_pending_turn(self):
+        for hook in ("SessionEnd", "StopFailure"):
+            with self.subTest(hook=hook):
+                event = {"session_id": hook, "prompt_id": "prompt-1", "cwd": self._tmpdir}
+                self._call(["prompt"], event)
+                result = self._call(["record"], {**event, "hook_event_name": hook})
+                record = next(p for p in self._call(["status"])["pending"] if p["session_id"] == hook)
+                self.assertEqual(record["review_id"], result["review_id"])
+                self.assertEqual(record["turn_id"], "prompt-1")
+                self.assertEqual(record["status"], "failed")
+
+    def test_next_prompt_recovers_only_abandoned_turn_in_same_session(self):
+        event = {"session_id": "resumed-session", "prompt_id": "prompt-1", "cwd": self._tmpdir}
+        self._call(["prompt"], event)
+        self._call(["prompt"], {**event, "session_id": "another-session"})
+        second = {**event, "prompt_id": "prompt-2"}
+        result = self._call(["prompt"], second)
+        self.assertIn("prompt-1", result["hookSpecificOutput"]["additionalContext"])
+        self.assertNotIn("hookSpecificOutput", self._call(["pre-tool"], second))
+        rows = {(p["session_id"], p["turn_id"]): p["status"] for p in self._call(["status"])["pending"]}
+        self.assertEqual(rows, {
+            ("resumed-session", "prompt-1"): "failed",
+            ("resumed-session", "prompt-2"): "pending",
+            ("another-session", "prompt-1"): "pending",
+        })
 
     def test_multiple_sessions_isolated(self):
         for i in range(3):
-            event = {"session_id": f"multi-session-{i}", "turn_id": f"multi-turn-{i}",
+            event = {"session_id": f"multi-session-{i}", "prompt_id": f"multi-turn-{i}",
                      "cwd": self._tmpdir}
             self._call(["prompt"], event)
         status = self._call(["status"])
@@ -303,22 +283,18 @@ class InstallSmokeTest(unittest.TestCase):
         install_script = CLAUDE / "tools" / "install_claude_plugin.py"
         self.assertTrue(install_script.is_file())
         with tempfile.TemporaryDirectory(prefix="claude-install-dryrun-") as tmp:
-            target = Path(tmp) / "plugins" / "claude-skill-evolution" / "0.1.0"
-            skill_target = Path(tmp) / "skills" / "claude-skill-lifecycle"
+            config = Path(tmp) / ".claude"
             proc = subprocess.run(
-                [sys.executable, str(install_script),
-                 "--target", str(target),
-                 "--skill-target", str(skill_target),
-                 "--dry-run"],
-                capture_output=True,
-                text=True,
+                [sys.executable, str(install_script), "--dry-run"],
+                capture_output=True, text=True,
+                env=dict(os.environ, CLAUDE_CONFIG_DIR=str(config), PYTHONDONTWRITEBYTECODE="1"),
             )
-            if proc.returncode != 0:
-                self.fail(f"install dry-run failed:\n{proc.stderr}")
+            self.assertEqual(proc.returncode, 0, proc.stderr)
             result = json.loads(proc.stdout)
-            self.assertTrue(result.get("smoke_passed"))
-            self.assertTrue(result.get("dry_run"))
-            self.assertFalse(target.exists(), "dry-run should not create target")
+            self.assertTrue(result["smoke_passed"])
+            self.assertTrue(result["dry_run"])
+            self.assertFalse(config.exists(), "dry-run should not create Claude configuration")
+
 
 
 if __name__ == "__main__":
