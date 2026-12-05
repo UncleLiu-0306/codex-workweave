@@ -1,0 +1,1 @@
+../claude/tools/install_claude_plugin.py

@@ -1,6 +1,12 @@
 # 变更记录
 
-## 0.3.1 (unreleased)
+## 0.4.0 (2026-12-05)
+
+- 新增 Claude Code 插件 `claude/claude-skill-evolution/`：复用 Codex 自进化核心，状态账本隔离到 `~/.claude/skill-lifecycle/`，Hook 改用 `${CLAUDE_PLUGIN_ROOT}`。
+- 新增根目录 `.claude-plugin/marketplace.json`，支持 `claude plugin marketplace add` + `claude plugin install` 安装；`claude/tools/install_claude_plugin.py` 提供含 smoke 测试的本地原子安装。
+- 新增 `claude/tests/` 测试套件（24 项），覆盖结构、env 隔离、路径替换和完整 Hook 流。
+
+## 0.3.1
 
 - 新增 Antigravity 插件 `antigravity/agy-skill-evolution/`（`PreInvocation` / `Stop` Hook、`agy-skill-lifecycle` Skill 与独立 `$PLUGIN_DATA` 复盘账本）、原子安装脚本和测试。
 - 按宿主将插件、工具和测试放入 `codex/` 与 `antigravity/`。两套插件复用同一核心，Codex 0.3.0 可从新目录原地重装。
