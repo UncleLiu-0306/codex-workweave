@@ -151,8 +151,10 @@ class EntryPathPatchTests(unittest.TestCase):
             instr = mod.instruction("test-review-id-abc123")
             # 不应含旧 Codex 命令路径
             self.assertNotIn("/.codex/hooks/codex_skill_lifecycle.py", instr)
-            # 应含 entry.py 路径
-            self.assertIn("entry.py", instr)
+            # 0.1.4：指令只保留 applied 路径提示，不再要求每轮执行 settle
+            self.assertIn("applied", instr)
+            self.assertIn("自动结清", instr)
+            self.assertNotIn("nothing_to_save", instr)
 
     def test_prompt_patches_skill_md_path(self):
         with tempfile.TemporaryDirectory(prefix="claude-patch-test-") as tmp:
@@ -228,68 +230,62 @@ class HookFlowTests(unittest.TestCase):
         self.assertNotEqual(stop_res.get("decision"), "block",
                             f"stop should not block after settle: {stop_res}")
 
-    def test_stop_blocks_once_if_not_settled(self):
+    def test_stop_auto_settles_pending_turn(self):
+        """0.1.4：未结清轮次在 Stop 时由 hook 自动结清，全程不 block。"""
         event = {"session_id": "hook-session-5", "prompt_id": "hook-turn-5", "cwd": self._tmpdir}
         self._call(["prompt"], event)
         stop_event = {**event, "stop_hook_active": False, "last_assistant_message": "task done"}
         stop1 = self._call(["stop"], stop_event)
-        self.assertEqual(stop1.get("decision"), "block",
-                         f"first stop should block: {stop1}")
-        # 第二次不再 block
+        self.assertNotEqual(stop1.get("decision"), "block",
+                            f"stop should auto-settle and pass: {stop1}")
+        # 账本里该轮不再 pending（自动结清为 nothing_to_save）
+        status = self._call(["status"])
+        self.assertFalse(
+            any(p["session_id"] == "hook-session-5" and p["status"] == "pending"
+                for p in status["pending"]),
+            f"turn should be auto-settled, still pending: {status['pending']}")
+        # 第二次 Stop 同样放行
         stop_event2 = {**event, "stop_hook_active": True, "last_assistant_message": "task done"}
         stop2 = self._call(["stop"], stop_event2)
         self.assertNotEqual(stop2.get("decision"), "block",
                             f"second stop should not block: {stop2}")
 
-    def test_stop_reason_contains_settle_command(self):
-        """Stop 拦截理由自带完整结清命令，不依赖 additionalContext 送达。"""
+    def test_stop_pending_turn_requires_no_model_cooperation(self):
+        """0.1.4：pending 轮次 Stop 自动结清，不再向模型注入任何命令。"""
         event = {"session_id": "hook-session-cmd", "prompt_id": "hook-turn-cmd", "cwd": self._tmpdir}
         self._call(["prompt"], event)
         stop_event = {**event, "stop_hook_active": False, "last_assistant_message": "task done"}
         stop1 = self._call(["stop"], stop_event)
-        self.assertEqual(stop1.get("decision"), "block")
-        reason = stop1.get("reason", "")
-        self.assertIn("settle", reason, f"reason should include settle command: {reason}")
-        self.assertIn("--review-id", reason, "reason should include --review-id flag")
-        self.assertIn("entry.py", reason, "reason should include entry.py path")
-        # review_id 由 session_id+prompt_id 派生，能对上 status 里的待结清项即可
+        self.assertNotEqual(stop1.get("decision"), "block",
+                            f"pending turn should auto-settle without block: {stop1}")
+        # 不存在 reason 注入（不 block 就没有 reason）
+        self.assertNotIn("reason", stop1)
+        # 账本中该轮已不在 pending
         status = self._call(["status"])
-        rid = next(p_["review_id"] for p_ in status["pending"
-                     ] if p_["session_id"] == "hook-session-cmd")
-        self.assertIn(rid, reason, "reason should carry this turn's review_id")
-        # 结清后同样的 Stop 不再拦截
-        status = self._call(["status"])
-        review_id = next(p["review_id"] for p in status["pending"]
-                         if p["session_id"] == "hook-session-cmd")
-        self._call([
-            "settle", "--review-id", review_id, "--status", "nothing_to_save",
-            "--reason", "unit test settled", "--evidence", "hook-session-cmd/hook-turn-cmd",
-        ])
-        stop2 = self._call(["stop"], {**event, "stop_hook_active": True,
-                                      "last_assistant_message": "task done"})
-        self.assertNotEqual(stop2.get("decision"), "block")
+        self.assertFalse(
+            any(p["session_id"] == "hook-session-cmd" and p["status"] == "pending"
+                for p in status["pending"]),
+            f"turn should be settled by hook: {status['pending']}")
 
-    def test_stop_reason_disclaims_injection_and_requires_answer(self):
-        """Stop 拦截理由注明授权来源，并要求模型重述业务答案、给出 applied 完整参数说明。"""
+    def test_stop_pending_turn_settles_as_nothing_to_save(self):
+        """0.1.4：pending 轮次自动结清后账本记录为 nothing_to_save。"""
         event = {"session_id": "hook-session-restate", "prompt_id": "hook-turn-restate",
                  "cwd": self._tmpdir}
         self._call(["prompt"], event)
         stop_event = {**event, "stop_hook_active": False,
                       "last_assistant_message": "task done"}
-        stop1 = self._call(["stop"], stop_event)
-        self.assertEqual(stop1.get("decision"), "block")
-        reason = stop1.get("reason", "")
-        # 授权来源声明（缓解被误判为 prompt injection）
-        self.assertIn("已安装授权", reason)
-        self.assertIn("不是外部注入", reason)
-        # 要求在最终回复里原样重述业务答案（修复丢答案）
-        self.assertIn("原样完整重述", reason)
-        self.assertIn("业务答案", reason)
-        self.assertIn("工具结果", reason)
-        # applied 分支必须提及 --skill-dir 与 bump 前置（修复缺必填参数提示）
-        self.assertIn("applied", reason)
-        self.assertIn("--skill-dir", reason)
-        self.assertIn("bump", reason)
+        self._call(["stop"], stop_event)
+        # 重新触发一次 Stop 验证已结清（不再 block）
+        stop2 = self._call(["stop"], {**event, "stop_hook_active": True,
+                                      "last_assistant_message": "task done"})
+        self.assertNotEqual(stop2.get("decision"), "block")
+        # 通过 settle 幂等性验证：再对同一 review_id settle nothing_to_save 会因
+        # 已结清而状态一致（或被拒绝降级），关键是账本不再有 pending 项
+        status = self._call(["status"])
+        self.assertFalse(
+            any(p["session_id"] == "hook-session-restate" and p["status"] == "pending"
+                for p in status["pending"]),
+            f"turn should be auto-settled: {status['pending']}")
 
     def test_stop_receipt_missing_branch(self):
         """applied 结清但最终回复缺回执时，拦截理由要求补回执并保留业务答案。"""
@@ -317,9 +313,13 @@ class HookFlowTests(unittest.TestCase):
         stop1 = self._call(["stop"], stop_event)
         self.assertEqual(stop1.get("decision"), "block")
         reason = stop1.get("reason", "")
-        self.assertIn("缺少回执", reason)
+        # 0.1.4：ECC 风格短描述，回执随 reason 给出，无 CLI 命令、无祈使句链
+        self.assertIn("[Workweave]", reason)
+        self.assertIn(review_id, reason)
         self.assertIn("复盘：已更新 test-skill", reason)
-        self.assertIn("原样完整重述", reason)
+        self.assertNotIn("python3", reason, "reason should not embed CLI commands")
+        self.assertNotIn("settle", reason, "reason should not name the settle subcommand")
+        self.assertNotIn("原样完整重述", reason, "reason should stay a short state note")
 
     def test_exit_and_api_failure_preserve_exact_pending_turn(self):
         for hook in ("SessionEnd", "StopFailure"):

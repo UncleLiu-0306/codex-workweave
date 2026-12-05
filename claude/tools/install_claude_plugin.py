@@ -61,12 +61,11 @@ def smoke_test() -> None:
         review_id = review["review_id"]
         if "claude-skill-lifecycle" not in context or review_id not in context:
             raise RuntimeError("smoke: missing review context")
-        if call("stop", event=event).get("decision") != "block":
-            raise RuntimeError("smoke: missing Stop block before settlement")
-        call("settle", "--review-id", review_id, "--status", "nothing_to_save",
-             "--reason", "installer smoke test", "--evidence", "isolated prompt")
-        if call("stop", event=event) != {"continue": True} or call("status")["pending"]:
-            raise RuntimeError("smoke: settled turn did not pass Stop")
+        stop_result = call("stop", event=event)
+        if stop_result.get("decision") == "block":
+            raise RuntimeError("smoke: Stop should auto-settle pending turns, not block")
+        if call("status")["pending"]:
+            raise RuntimeError("smoke: pending turn was not auto-settled by Stop")
 
 
 def claude(*args: str) -> str:

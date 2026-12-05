@@ -1,3 +1,7 @@
+## 0.4.4 (2026-12-05)
+
+- Claude Code 插件 0.1.4：Stop hook 自动结清未结清轮次（参照 ECC v2 模式），彻底消除 Stop reason 被误判为 prompt injection 的根因；`applied/drafted` 缺回执时改用短状态描述。
+
 ## 0.4.3 (2026-12-05)
 
 - Claude Code 插件 0.1.3：修复 Stop 拦截后业务答案丢失（要求模型在结清后原样重述答案），补全 applied 流程说明（需先 bump），并缓解第三方路由下 Stop 被误判为 injection 的问题。
