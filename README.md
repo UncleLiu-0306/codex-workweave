@@ -50,7 +50,7 @@ agy plugin list --json
 
 脚本会组装并测试插件，再安装到 `~/.gemini/config/plugins/agy-skill-evolution/`。确认列表中的 `agy-skill-evolution` 显示 `enabled: true`，且 Skill 包含 `agy-skill-lifecycle`。然后打开新对话使用。 [Antigravity 插件说明](antigravity/agy-skill-evolution/README.md)
 
-### Claude Code 0.1.1
+### Claude Code 0.1.2
 
 使用支持 `prompt_id` 和 `StopFailure` 的 Claude Code（已验证 2.1.337）。通过 GitHub 注册市场并安装。
 

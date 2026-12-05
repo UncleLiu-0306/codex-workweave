@@ -1,5 +1,9 @@
 # 变更记录
 
+## 0.4.2 (2026-12-05)
+
+- Claude Code 插件 0.1.2：修复 Stop 拦截在第三方路由下（`served_by_anthropic=false`）无法触发结清的问题；Stop reason 现在自带完整 settle 命令。
+
 ## 0.4.1 (2026-12-05)
 
 - Claude Code 插件 0.1.1 使用 `workweave-skill-evolution` 安装 ID 和自包含包，脚本改由宿主原生安装及启用。

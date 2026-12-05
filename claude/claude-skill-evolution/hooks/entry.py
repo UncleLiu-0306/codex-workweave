@@ -91,8 +91,34 @@ def pre_tool(event: dict) -> dict:
 
 def stop(event: dict) -> dict:
     result = original_stop(with_turn(event))
-    if result.get("reason", "").startswith("请补做本轮 Skill 复盘"):
-        result["reason"] = "请补做本轮 Skill 复盘。用工具执行本轮登记时提供的结清命令，再给出用户的业务结果。"
+    if result.get("decision") == "block" and result.get("reason", "").startswith("请补做本轮 Skill 复盘"):
+        # UserPromptSubmit additionalContext may be dropped by third-party routing
+        # (served_by_anthropic=false). Include the full settle command in the Stop
+        # feedback reason so the model can act without prior context injection.
+        event2 = with_turn(event)
+        try:
+            item = None
+            with CORE.locked():
+                records = CORE.read_records()
+            for x in records:
+                if (x.get("session_id") == event2.get("session_id")
+                        and x.get("turn_id") == event2.get("turn_id")):
+                    item = x
+                    break
+            if item and item.get("review_id"):
+                entry_path = shlex.quote(str(ROOT / "hooks" / "entry.py"))
+                rid = item["review_id"]
+                result["reason"] = (
+                    f"Workweave 本轮 review_id={rid} 仍待结清。请立即用 Bash 执行：\n"
+                    f"python3 {entry_path} settle --review-id {rid}"
+                    f" --status nothing_to_save"
+                    f" --reason '本轮没有可复用方法'"
+                    f" --evidence 'Workweave review_id={rid}'\n"
+                    "如有经过验证的可复用方法，改用 --status applied 并附上 Skill 更新描述。"
+                    "命令执行后再给出业务结论。"
+                )
+        except Exception:
+            pass  # keep original reason as fallback
     return result
 
 

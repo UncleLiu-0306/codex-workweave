@@ -1,3 +1,8 @@
+## 0.1.2
+
+- 修复 Stop 拦截反馈不含结清命令：Tuftech 路由下 `additionalContext` 未送达模型时，Stop 理由里只有提示没有命令，模型无法执行。现在 Stop 拦截直接嵌入完整 `entry.py settle` 命令，不再依赖 Hook 上下文注入。
+- 新增测试 `test_stop_reason_contains_settle_command`（25 项）。
+
 # 变更记录
 
 ## 0.1.1 - 2026-12-05

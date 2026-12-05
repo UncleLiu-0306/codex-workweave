@@ -241,6 +241,34 @@ class HookFlowTests(unittest.TestCase):
         self.assertNotEqual(stop2.get("decision"), "block",
                             f"second stop should not block: {stop2}")
 
+    def test_stop_reason_contains_settle_command(self):
+        """Stop 拦截理由自带完整结清命令，不依赖 additionalContext 送达。"""
+        event = {"session_id": "hook-session-cmd", "prompt_id": "hook-turn-cmd", "cwd": self._tmpdir}
+        self._call(["prompt"], event)
+        stop_event = {**event, "stop_hook_active": False, "last_assistant_message": "task done"}
+        stop1 = self._call(["stop"], stop_event)
+        self.assertEqual(stop1.get("decision"), "block")
+        reason = stop1.get("reason", "")
+        self.assertIn("settle", reason, f"reason should include settle command: {reason}")
+        self.assertIn("--review-id", reason, "reason should include --review-id flag")
+        self.assertIn("entry.py", reason, "reason should include entry.py path")
+        # review_id 由 session_id+prompt_id 派生，能对上 status 里的待结清项即可
+        status = self._call(["status"])
+        rid = next(p_["review_id"] for p_ in status["pending"
+                     ] if p_["session_id"] == "hook-session-cmd")
+        self.assertIn(rid, reason, "reason should carry this turn's review_id")
+        # 结清后同样的 Stop 不再拦截
+        status = self._call(["status"])
+        review_id = next(p["review_id"] for p in status["pending"]
+                         if p["session_id"] == "hook-session-cmd")
+        self._call([
+            "settle", "--review-id", review_id, "--status", "nothing_to_save",
+            "--reason", "unit test settled", "--evidence", "hook-session-cmd/hook-turn-cmd",
+        ])
+        stop2 = self._call(["stop"], {**event, "stop_hook_active": True,
+                                      "last_assistant_message": "task done"})
+        self.assertNotEqual(stop2.get("decision"), "block")
+
     def test_exit_and_api_failure_preserve_exact_pending_turn(self):
         for hook in ("SessionEnd", "StopFailure"):
             with self.subTest(hook=hook):
